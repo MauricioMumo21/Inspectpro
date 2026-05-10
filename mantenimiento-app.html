@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InspectPro — Sistema de Inspección</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --border: #252a35;
+    --muted: #3a404f;
+    --text: #e8eaf0;
+    --text-dim: #7a8299;
+    --optimal: #00e676;
+    --warning: #ffb300;
+    --critical: #ff3d57;
+    --accent: #3d8bff;
+    --optimal-glow: rgba(0,230,118,0.15);
+    --warning-glow: rgba(255,179,0,0.15);
+    --critical-glow: rgba(255,61,87,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    color: var(--text);
+  }
+  .logo span { color: var(--accent); }
+
+  nav { display: flex; gap: 4px; }
+  nav button {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+  }
+  nav button:hover { background: var(--border); color: var(--text); }
+  nav button.active { background: var(--accent); color: #fff; }
+
+  /* VIEWS */
+  .view { display: none; padding: 32px; max-width: 1100px; margin: 0 auto; animation: fadeUp 0.3s ease; }
+  .view.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SECTION TITLES */
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .section-sub { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 28px; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  /* FORM */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); letter-spacing: 0.8px; text-transform: uppercase; }
+
+  input, textarea, select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--surface); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .btn {
+    padding: 11px 22px;
+    border-radius: 9px;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.2px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #5ba0ff; transform: translateY(-1px); }
+  .btn-sm { padding: 7px 14px; font-size: 0.8rem; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* EQUIPMENT TABLE */
+  .equip-grid { display: grid; gap: 14px; }
+  .equip-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    transition: border-color 0.2s;
+  }
+  .equip-card:hover { border-color: var(--muted); }
+
+  .equip-status-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-optimal { background: var(--optimal); box-shadow: 0 0 10px var(--optimal); }
+  .dot-observation { background: var(--warning); box-shadow: 0 0 10px var(--warning); }
+  .dot-critical { background: var(--critical); box-shadow: 0 0 10px var(--critical); }
+  .dot-none { background: var(--muted); }
+
+  .equip-info { flex: 1; }
+  .equip-code { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--text-dim); }
+  .equip-name { font-weight: 600; font-size: 1rem; margin: 2px 0; }
+  .equip-last { font-size: 0.78rem; color: var(--text-dim); }
+
+  .equip-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* QR MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px;
+    width: 360px;
+    text-align: center;
+    animation: fadeUp 0.25s ease;
+  }
+  .modal h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; letter-spacing: 2px; margin-bottom: 4px; }
+  .modal .modal-code { font-family: 'DM Mono', monospace; color: var(--text-dim); font-size: 0.8rem; margin-bottom: 20px; }
+  #qr-render { display: flex; justify-content: center; margin-bottom: 20px; }
+  #qr-render img, #qr-render canvas { border-radius: 10px; border: 6px solid white; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+
+  /* DASHBOARD */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    border-radius: 14px;
+    padding: 22px;
+    border: 1px solid;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .stat-optimal { background: var(--optimal-glow); border-color: rgba(0,230,118,0.3); }
+  .stat-observation { background: var(--warning-glow); border-color: rgba(255,179,0,0.3); }
+  .stat-critical { background: var(--critical-glow); border-color: rgba(255,61,87,0.3); }
+
+  .stat-icon { font-size: 1.8rem; }
+  .stat-num { font-family: 'Bebas Neue', sans-serif; font-size: 2.8rem; line-height: 1; }
+  .stat-optimal .stat-num { color: var(--optimal); }
+  .stat-observation .stat-num { color: var(--warning); }
+  .stat-critical .stat-num { color: var(--critical); }
+  .stat-label { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); letter-spacing: 0.5px; }
+
+  /* SEMAFORO */
+  .semaforo-grid { display: grid; gap: 12px; }
+  .semaforo-item {
+    display: flex; align-items: center; gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    transition: all 0.2s;
+  }
+  .semaforo-item.s-optimal { border-left: 4px solid var(--optimal); }
+  .semaforo-item.s-observation { border-left: 4px solid var(--warning); }
+  .semaforo-item.s-critical { border-left: 4px solid var(--critical); background: rgba(255,61,87,0.05); }
+  .semaforo-item.s-none { border-left: 4px solid var(--muted); }
+
+  .semaforo-light {
+    width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  }
+  .light-optimal { background: var(--optimal); box-shadow: 0 0 14px var(--optimal); }
+  .light-observation { background: var(--warning); box-shadow: 0 0 14px var(--warning); }
+  .light-critical { background: var(--critical); box-shadow: 0 0 14px var(--critical); animation: pulse 1.5s infinite; }
+  .light-none { background: var(--muted); }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 14px var(--critical); }
+    50% { box-shadow: 0 0 28px var(--critical), 0 0 40px var(--critical); }
+  }
+
+  .semaforo-info { flex: 1; }
+  .semaforo-name { font-weight: 600; }
+  .semaforo-code { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--text-dim); }
+  .semaforo-date { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
+  .semaforo-obs { font-size: 0.82rem; color: var(--text-dim); margin-top: 4px; font-style: italic; }
+
+  .badge {
+    padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.3px;
+  }
+  .badge-optimal { background: rgba(0,230,118,0.15); color: var(--optimal); }
+  .badge-observation { background: rgba(255,179,0,0.15); color: var(--warning); }
+  .badge-critical { background: rgba(255,61,87,0.15); color: var(--critical); }
+  .badge-none { background: rgba(58,64,79,0.4); color: var(--text-dim); }
+
+  /* SCANNER VIEW */
+  .scanner-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 24px;
+    max-width: 500px; margin: 0 auto;
+  }
+  #qr-reader {
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+  }
+  #qr-reader video { border-radius: 12px; }
+
+  .inspection-panel {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .inspection-equip-header { margin-bottom: 20px; }
+  .inspection-equip-header .equip-code { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--text-dim); }
+  .inspection-equip-header .equip-name { font-size: 1.3rem; font-weight: 600; }
+
+  .status-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .status-btn {
+    padding: 16px 10px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .status-btn .status-icon { font-size: 1.8rem; display: block; margin-bottom: 6px; }
+  .status-btn .status-label { font-size: 0.8rem; font-weight: 600; }
+  .status-btn:hover { border-color: var(--muted); color: var(--text); }
+  .status-btn.selected-optimal { border-color: var(--optimal); background: var(--optimal-glow); color: var(--optimal); }
+  .status-btn.selected-observation { border-color: var(--warning); background: var(--warning-glow); color: var(--warning); }
+  .status-btn.selected-critical { border-color: var(--critical); background: var(--critical-glow); color: var(--critical); }
+
+  .scanner-placeholder {
+    width: 100%;
+    background: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text-dim);
+  }
+  .scanner-placeholder .ph-icon { font-size: 3rem; margin-bottom: 12px; }
+  .scanner-placeholder p { font-size: 0.9rem; }
+
+  .success-flash {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: var(--optimal); color: #000;
+    padding: 14px 28px; border-radius: 50px;
+    font-weight: 700; font-size: 0.9rem;
+    animation: toastIn 0.3s ease, toastOut 0.3s ease 2.5s forwards;
+    z-index: 300;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(-50%) translateY(20px); } }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state .em-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; }
+
+  .filter-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 7px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-dim); cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover { border-color: var(--muted); color: var(--text); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filter-btn.f-optimal.active { background: var(--optimal); border-color: var(--optimal); color: #000; }
+  .filter-btn.f-observation.active { background: var(--warning); border-color: var(--warning); color: #000; }
+  .filter-btn.f-critical.active { background: var(--critical); border-color: var(--critical); color: #fff; }
+
+  @media (max-width: 640px) {
+    header { padding: 14px 18px; }
+    .logo { font-size: 1.4rem; }
+    nav button { padding: 7px 12px; font-size: 0.78rem; }
+    .view { padding: 20px 16px; }
+    .form-row { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr; }
+    .status-options { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Inspect<span>Pro</span></div>
+  <nav>
+    <button class="active" onclick="showView('dashboard')">📊 Dashboard</button>
+    <button onclick="showView('admin')">⚙️ Equipos</button>
+    <button onclick="showView('scanner')">📷 Escanear</button>
+  </nav>
+</header>
+
+<!-- DASHBOARD -->
+<div class="view active" id="view-dashboard">
+  <div class="section-title">Dashboard</div>
+  <p class="section-sub">Semáforo de condición — actualización en tiempo real</p>
+
+  <div class="stats-row" id="stats-row">
+    <div class="stat-card stat-optimal">
+      <div class="stat-icon">🟢</div>
+      <div class="stat-num" id="cnt-optimal">0</div>
+      <div class="stat-label">Óptimo</div>
+    </div>
+    <div class="stat-card stat-observation">
+      <div class="stat-icon">🟡</div>
+      <div class="stat-num" id="cnt-observation">0</div>
+      <div class="stat-label">Con Observación</div>
+    </div>
+    <div class="stat-card stat-critical">
+      <div class="stat-icon">🔴</div>
+      <div class="stat-num" id="cnt-critical">0</div>
+      <div class="stat-label">Crítico</div>
+    </div>
+  </div>
+
+  <div class="filter-row">
+    <button class="filter-btn active" onclick="filterDash('all', this)">Todos</button>
+    <button class="filter-btn f-optimal" onclick="filterDash('optimal', this)">🟢 Óptimo</button>
+    <button class="filter-btn f-observation" onclick="filterDash('observation', this)">🟡 Con Observación</button>
+    <button class="filter-btn f-critical" onclick="filterDash('critical', this)">🔴 Crítico</button>
+    <button class="filter-btn" onclick="filterDash('none', this)">⚫ Sin inspección</button>
+  </div>
+
+  <div class="semaforo-grid" id="semaforo-grid">
+    <div class="empty-state"><div class="em-icon">📋</div><p>No hay equipos registrados.<br>Ve a <strong>Equipos</strong> para agregar.</p></div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div class="view" id="view-admin">
+  <div class="section-title">Gestión de Equipos</div>
+  <p class="section-sub">Crea equipos y genera sus códigos QR para inspección</p>
+
+  <div class="card">
+    <h3 style="font-weight:600; margin-bottom:18px; font-size:1rem;">Nuevo Equipo</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Código del Equipo</label>
+        <input type="text" id="eq-code" placeholder="EQ-001" />
+      </div>
+      <div class="form-group">
+        <label>Nombre del Equipo</label>
+        <input type="text" id="eq-name" placeholder="Compresor Principal" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Área / Ubicación</label>
+        <input type="text" id="eq-area" placeholder="Planta Norte — Piso 2" />
+      </div>
+      <div class="form-group">
+        <label>Tipo de Equipo</label>
+        <input type="text" id="eq-type" placeholder="Mecánico, Eléctrico, HVAC..." />
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="addEquipment()">+ Agregar Equipo</button>
+  </div>
+
+  <div class="equip-grid" id="equip-list">
+    <div class="empty-state"><div class="em-icon">🔧</div><p>Sin equipos aún. Agrega el primero arriba.</p></div>
+  </div>
+</div>
+
+<!-- SCANNER -->
+<div class="view" id="view-scanner">
+  <div class="section-title">Inspección</div>
+  <p class="section-sub">Escanea el QR del equipo para registrar su estado</p>
+
+  <div class="scanner-wrap">
+    <div style="width:100%;">
+      <div id="qr-reader"></div>
+      <div id="scanner-placeholder" class="scanner-placeholder">
+        <div class="ph-icon">📷</div>
+        <p>Activa la cámara para escanear el QR del equipo</p>
+        <br>
+        <button class="btn btn-primary" onclick="startScanner()">Activar Cámara</button>
+      </div>
+    </div>
+
+    <div id="inspection-panel" class="inspection-panel" style="display:none;">
+      <div class="inspection-equip-header">
+        <div class="equip-code" id="insp-code"></div>
+        <div class="equip-name" id="insp-name"></div>
+        <div style="font-size:0.8rem; color:var(--text-dim); margin-top:4px;" id="insp-area"></div>
+      </div>
+
+      <label style="margin-bottom:10px; display:block;">Estado de Condición</label>
+      <div class="status-options">
+        <div class="status-btn" id="btn-optimal" onclick="selectStatus('optimal')">
+          <span class="status-icon">🟢</span>
+          <span class="status-label">Óptimo</span>
+        </div>
+        <div class="status-btn" id="btn-observation" onclick="selectStatus('observation')">
+          <span class="status-icon">🟡</span>
+          <span class="status-label">Con Observación</span>
+        </div>
+        <div class="status-btn" id="btn-critical" onclick="selectStatus('critical')">
+          <span class="status-icon">🔴</span>
+          <span class="status-label">Crítico</span>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:16px;">
+        <label>Técnico Responsable</label>
+        <input type="text" id="insp-tech" placeholder="Nombre del técnico" />
+      </div>
+
+      <div class="form-group" style="margin-bottom:20px;" id="obs-group">
+        <label>Observaciones</label>
+        <textarea id="insp-obs" placeholder="Describe hallazgos, anomalías o acciones tomadas..."></textarea>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="saveInspection()">✅ Guardar Inspección</button>
+        <button class="btn btn-outline" onclick="resetScanner()">↩ Escanear otro</button>
+      </div>
+    </div>
+
+    <!-- Manual fallback -->
+    <div style="width:100%; text-align:center; margin-top:8px;">
+      <button class="btn btn-outline btn-sm" onclick="manualSelect()">Seleccionar equipo manualmente</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR MODAL -->
+<div class="modal-overlay" id="qr-modal">
+  <div class="modal">
+    <h3 id="modal-eq-name">EQUIPO</h3>
+    <div class="modal-code" id="modal-eq-code"></div>
+    <div id="qr-render"></div>
+    <div class="modal-btns">
+      <button class="btn btn-primary btn-sm" onclick="printQR()">🖨️ Imprimir</button>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STORAGE ───────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'inspectpro_v2';
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { equipment: [], inspections: [] }; }
+  catch { return { equipment: [], inspections: [] }; }
+}
+function saveData(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+// ─── VIEWS ─────────────────────────────────────────────────────────────────
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('nav button')[['dashboard','admin','scanner'].indexOf(v)].classList.add('active');
+  if (v === 'dashboard') renderDashboard();
+  if (v === 'admin') renderAdmin();
+  if (v === 'scanner') { resetScanner(); }
+}
+
+// ─── EQUIPMENT ─────────────────────────────────────────────────────────────
+function addEquipment() {
+  const code = document.getElementById('eq-code').value.trim();
+  const name = document.getElementById('eq-name').value.trim();
+  const area = document.getElementById('eq-area').value.trim();
+  const type = document.getElementById('eq-type').value.trim();
+  if (!code || !name) { alert('Código y Nombre son obligatorios.'); return; }
+
+  const d = getData();
+  if (d.equipment.find(e => e.code === code)) { alert('Ya existe un equipo con ese código.'); return; }
+
+  d.equipment.push({ id: Date.now().toString(), code, name, area, type, createdAt: new Date().toISOString() });
+  saveData(d);
+  ['eq-code','eq-name','eq-area','eq-type'].forEach(id => document.getElementById(id).value = '');
+  renderAdmin();
+  showToast('Equipo agregado ✓', 'optimal');
+}
+
+function deleteEquipment(id) {
+  if (!confirm('¿Eliminar este equipo y su historial de inspecciones?')) return;
+  const d = getData();
+  d.equipment = d.equipment.filter(e => e.id !== id);
+  d.inspections = d.inspections.filter(i => i.equipmentId !== id);
+  saveData(d);
+  renderAdmin();
+  renderDashboard();
+}
+
+function renderAdmin() {
+  const d = getData();
+  const list = document.getElementById('equip-list');
+  if (!d.equipment.length) {
+    list.innerHTML = '<div class="empty-state"><div class="em-icon">🔧</div><p>Sin equipos aún. Agrega el primero arriba.</p></div>';
+    return;
+  }
+
+  list.innerHTML = d.equipment.map(eq => {
+    const lastInsp = getLastInspection(eq.id, d);
+    const statusClass = lastInsp ? 'dot-' + lastInsp.status : 'dot-none';
+    return `
+      <div class="equip-card">
+        <div class="equip-status-dot ${statusClass}"></div>
+        <div class="equip-info">
+          <div class="equip-code">${eq.code}</div>
+          <div class="equip-name">${eq.name}</div>
+          <div class="equip-last">${eq.area ? eq.area + ' · ' : ''}${eq.type || ''} ${lastInsp ? '· Última: ' + formatDate(lastInsp.date) : '· Sin inspecciones'}</div>
+        </div>
+        <div class="equip-actions">
+          <button class="btn btn-outline btn-sm" onclick="showQR('${eq.id}')">QR</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--critical);border-color:var(--critical);" onclick="deleteEquipment('${eq.id}')">✕</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ─── DASHBOARD ─────────────────────────────────────────────────────────────
+let dashFilter = 'all';
+
+function filterDash(f, btn) {
+  dashFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const d = getData();
+  let optimal = 0, observation = 0, critical = 0, none = 0;
+
+  const items = d.equipment.map(eq => {
+    const last = getLastInspection(eq.id, d);
+    const status = last ? last.status : 'none';
+    if (status === 'optimal') optimal++;
+    else if (status === 'observation') observation++;
+    else if (status === 'critical') critical++;
+    else none++;
+    return { eq, last, status };
+  });
+
+  document.getElementById('cnt-optimal').textContent = optimal;
+  document.getElementById('cnt-observation').textContent = observation;
+  document.getElementById('cnt-critical').textContent = critical;
+
+  const filtered = dashFilter === 'all' ? items : items.filter(i => i.status === dashFilter);
+  // Sort: critical first, then observation, then none, then optimal
+  const order = { critical: 0, observation: 1, none: 2, optimal: 3 };
+  filtered.sort((a, b) => order[a.status] - order[b.status]);
+
+  const grid = document.getElementById('semaforo-grid');
+  if (!d.equipment.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="em-icon">📋</div><p>No hay equipos registrados.<br>Ve a <strong>Equipos</strong> para agregar.</p></div>';
+    return;
+  }
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="em-icon">🔍</div><p>No hay equipos con ese estado.</p></div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(({ eq, last, status }) => {
+    const lightClass = status === 'none' ? 'light-none' : 'light-' + status;
+    const itemClass = status === 'none' ? 's-none' : 's-' + status;
+    const badgeClass = status === 'none' ? 'badge-none' : 'badge-' + status;
+    const badgeLabel = { optimal: 'Óptimo', observation: 'Con Observación', critical: 'Crítico', none: 'Sin inspección' }[status];
+
+    return `
+      <div class="semaforo-item ${itemClass}">
+        <div class="semaforo-light ${lightClass}"></div>
+        <div class="semaforo-info">
+          <div class="semaforo-name">${eq.name}</div>
+          <div class="semaforo-code">${eq.code}${eq.area ? ' · ' + eq.area : ''}</div>
+          ${last ? `<div class="semaforo-date">🕐 ${formatDate(last.date)} · ${last.technician || 'Sin técnico'}</div>` : '<div class="semaforo-date">Sin inspecciones registradas</div>'}
+          ${last && last.observations ? `<div class="semaforo-obs">💬 ${last.observations}</div>` : ''}
+        </div>
+        <span class="badge ${badgeClass}">${badgeLabel}</span>
+      </div>`;
+  }).join('');
+}
+
+// ─── QR ────────────────────────────────────────────────────────────────────
+function showQR(id) {
+  const d = getData();
+  const eq = d.equipment.find(e => e.id === id);
+  if (!eq) return;
+
+  document.getElementById('modal-eq-name').textContent = eq.name;
+  document.getElementById('modal-eq-code').textContent = eq.code + (eq.area ? ' · ' + eq.area : '');
+
+  const render = document.getElementById('qr-render');
+  render.innerHTML = '';
+
+  const qrData = JSON.stringify({ id: eq.id, code: eq.code, name: eq.name });
+  new QRCode(render, { text: qrData, width: 200, height: 200, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H });
+
+  document.getElementById('qr-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('qr-modal').classList.remove('open'); }
+
+function printQR() {
+  const d = getData();
+  const modalName = document.getElementById('modal-eq-name').textContent;
+  const modalCode = document.getElementById('modal-eq-code').textContent;
+  const canvas = document.querySelector('#qr-render canvas');
+  if (!canvas) return;
+  const img = canvas.toDataURL('image/png');
+
+  const win = window.open('', '_blank');
+  win.document.write(`<html><body style="text-align:center;font-family:sans-serif;padding:40px;">
+    <h2 style="font-size:24px;margin-bottom:4px;">${modalName}</h2>
+    <p style="color:#666;margin-bottom:20px;">${modalCode}</p>
+    <img src="${img}" style="border:8px solid #000;border-radius:8px;" />
+    <script>window.onload=()=>{window.print();window.close();}<\/script>
+  </body></html>`);
+  win.document.close();
+}
+
+// ─── SCANNER ───────────────────────────────────────────────────────────────
+let html5QrScanner = null;
+let currentEquip = null;
+let selectedStatus = null;
+let scanLocked = false; // prevent multiple triggers
+
+function startScanner() {
+  document.getElementById('scanner-placeholder').style.display = 'none';
+  document.getElementById('qr-reader').style.display = 'block';
+  scanLocked = false;
+
+  html5QrScanner = new Html5Qrcode('qr-reader');
+  html5QrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 240, height: 240 } },
+    onScanSuccess,
+    () => {}
+  ).catch(() => {
+    document.getElementById('qr-reader').style.display = 'none';
+    document.getElementById('scanner-placeholder').style.display = 'block';
+    document.getElementById('scanner-placeholder').innerHTML = `<div class="ph-icon">⚠️</div><p>No se pudo acceder a la cámara.<br><br><button class="btn btn-outline btn-sm" onclick="manualSelect()">Seleccionar equipo manualmente</button></p>`;
+  });
+}
+
+function onScanSuccess(decoded) {
+  if (scanLocked) return; // ignore repeated triggers
+  scanLocked = true;
+
+  // Stop camera immediately
+  if (html5QrScanner) {
+    html5QrScanner.stop().then(() => {
+      html5QrScanner = null;
+      processQR(decoded);
+    }).catch(() => {
+      html5QrScanner = null;
+      processQR(decoded);
+    });
+  } else {
+    processQR(decoded);
+  }
+}
+
+function processQR(decoded) {
+  try {
+    const data = JSON.parse(decoded);
+    const d = getData();
+    const eq = d.equipment.find(e => e.id === data.id || e.code === data.code);
+    if (eq) {
+      loadInspectionPanel(eq);
+    } else {
+      scanLocked = false;
+      alert('Equipo no encontrado en el sistema.');
+      resetScanner();
+    }
+  } catch {
+    scanLocked = false;
+    alert('QR no válido para este sistema.');
+    resetScanner();
+  }
+}
+
+function loadInspectionPanel(eq) {
+  // Hide scanner UI
+  document.getElementById('qr-reader').style.display = 'none';
+  document.getElementById('qr-reader').innerHTML = '';
+  document.getElementById('scanner-placeholder').style.display = 'none';
+
+  // Set equipment data
+  currentEquip = eq;
+  selectedStatus = null;
+  document.getElementById('insp-code').textContent = eq.code;
+  document.getElementById('insp-name').textContent = eq.name;
+  document.getElementById('insp-area').textContent = eq.area || '';
+  document.getElementById('insp-tech').value = '';
+  document.getElementById('insp-obs').value = '';
+
+  // Reset status buttons
+  ['optimal','observation','critical'].forEach(s => {
+    const btn = document.getElementById('btn-'+s);
+    btn.className = 'status-btn';
+  });
+
+  // Show inspection panel
+  const panel = document.getElementById('inspection-panel');
+  panel.style.display = 'block';
+  panel.style.opacity = '0';
+  panel.style.transform = 'translateY(12px)';
+  setTimeout(() => {
+    panel.style.transition = 'opacity 0.3s, transform 0.3s';
+    panel.style.opacity = '1';
+    panel.style.transform = 'translateY(0)';
+  }, 20);
+}
+
+function selectStatus(s) {
+  selectedStatus = s;
+  ['optimal','observation','critical'].forEach(st => document.getElementById('btn-'+st).className = 'status-btn');
+  document.getElementById('btn-'+s).classList.add('selected-'+s);
+}
+
+function saveInspection() {
+  if (!currentEquip) return;
+  if (!selectedStatus) { alert('Selecciona un estado de condición.'); return; }
+
+  const tech = document.getElementById('insp-tech').value.trim();
+  const obs = document.getElementById('insp-obs').value.trim();
+
+  const d = getData();
+  d.inspections.push({
+    id: Date.now().toString(),
+    equipmentId: currentEquip.id,
+    status: selectedStatus,
+    technician: tech,
+    observations: obs,
+    date: new Date().toISOString()
+  });
+  saveData(d);
+
+  showToast('Inspección guardada ✓', selectedStatus);
+  resetScanner();
+  renderDashboard();
+}
+
+function resetScanner() {
+  if (html5QrScanner) { html5QrScanner.stop().catch(() => {}); html5QrScanner = null; }
+  currentEquip = null;
+  selectedStatus = null;
+  document.getElementById('qr-reader').style.display = 'none';
+  document.getElementById('qr-reader').innerHTML = '';
+  document.getElementById('inspection-panel').style.display = 'none';
+  document.getElementById('scanner-placeholder').style.display = 'block';
+  document.getElementById('scanner-placeholder').innerHTML = `
+    <div class="ph-icon">📷</div>
+    <p>Activa la cámara para escanear el QR del equipo</p>
+    <br>
+    <button class="btn btn-primary" onclick="startScanner()">Activar Cámara</button>`;
+}
+
+function manualSelect() {
+  const d = getData();
+  if (!d.equipment.length) { alert('No hay equipos registrados.'); return; }
+
+  const options = d.equipment.map((e, i) => `${i}: ${e.code} — ${e.name}`).join('\n');
+  const input = prompt('Selecciona el número del equipo:\n\n' + options);
+  if (input === null) return;
+  const idx = parseInt(input);
+  if (isNaN(idx) || idx < 0 || idx >= d.equipment.length) { alert('Selección inválida.'); return; }
+  loadInspectionPanel(d.equipment[idx]);
+}
+
+// ─── HELPERS ───────────────────────────────────────────────────────────────
+function getLastInspection(equipId, d) {
+  const insps = d.inspections.filter(i => i.equipmentId === equipId);
+  if (!insps.length) return null;
+  return insps.sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+}
+
+function showToast(msg, status) {
+  const t = document.createElement('div');
+  t.className = 'success-flash';
+  t.textContent = msg;
+  if (status === 'critical') { t.style.background = 'var(--critical)'; t.style.color = '#fff'; }
+  else if (status === 'observation') { t.style.background = 'var(--warning)'; t.style.color = '#000'; }
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// Close modal on backdrop click
+document.getElementById('qr-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('qr-modal')) closeModal();
+});
+
+// Init
+renderDashboard();
+renderAdmin();
+</script>
+</body>
+</html>
